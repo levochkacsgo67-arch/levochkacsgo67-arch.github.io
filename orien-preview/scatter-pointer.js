@@ -1,4 +1,4 @@
-import { resolveLetterContacts } from './letter-contacts.js?v=soft-contact';
+import { resolveLetterContacts } from './letter-contacts.js?v=hero-contacts';
 
 const restThreshold = .15;
 
@@ -19,17 +19,15 @@ function returnAxis(position, velocity, elapsed) {
   };
 }
 
-function springWord(ink, nx, ny, speed) {
-  if (ink.getAnimations().length) return;
-
+function springSurface(nx, ny, speed) {
   const distance = Math.min(8, 2.5 + speed * 12);
-  const pose = (travel, scale) => `translate(${-nx * distance * travel}px, ${-ny * distance * travel}px) scale(${scale})`;
-  ink.animate([
-    { transform: 'none', easing: 'cubic-bezier(.2,.75,.3,1)' },
-    { transform: pose(1, .962), offset: .20, easing: 'cubic-bezier(.22,.72,.28,1)' },
-    { transform: pose(-.34, 1.013), offset: .59, easing: 'ease-out' },
-    { transform: 'none' },
-  ], 340);
+  const pose = (travel) => `${-nx * distance * travel}px ${-ny * distance * travel}px`;
+  return [
+    { translate: 'none', easing: 'cubic-bezier(.2,.75,.3,1)' },
+    { translate: pose(1), offset: .20, easing: 'cubic-bezier(.22,.72,.28,1)' },
+    { translate: pose(-.34), offset: .59, easing: 'cubic-bezier(.2,.7,.3,1)' },
+    { translate: 'none' },
+  ];
 }
 
 export function createScatterPointer(stage, letters) {
@@ -37,7 +35,11 @@ export function createScatterPointer(stage, letters) {
     x: 0, y: 0, vx: 0, vy: 0, squeeze: 0, normalX: 0, normalY: 0,
   }));
   const surfaces = letters.map((letter) => letter.querySelector('.letter-surface'));
-  const words = [...stage.querySelectorAll('.caption-word')];
+  const targets = [...stage.querySelectorAll('.caption-word, .hero-tag')].map((element) => ({
+    element, ink: element.matches('.caption-word') ? element.firstElementChild : element,
+    motion: undefined,
+  }));
+  let approach;
   let pointer;
   let canFly;
   let launchTime;
@@ -58,6 +60,9 @@ export function createScatterPointer(stage, letters) {
     const launchRamp = Math.min(1, Math.max(0, (now - launchTime - 115) / 190));
     const driftAge = Math.max(0, now - launchTime - 850);
     const driftRamp = Math.min(1, driftAge / 650);
+    const targetBoxes = flying && launchRamp > 0
+      ? targets.map((target) => ({ bounds: target.element.getBoundingClientRect(), target }))
+      : [];
     const impactFade = Math.exp(-elapsed / 80);
     const bodies = [];
 
@@ -128,12 +133,32 @@ export function createScatterPointer(stage, letters) {
     });
 
     if (flying) {
-      if (launchRamp > 0) {
-        const wordBoxes = words.map((word) => ({
-          bounds: word.getBoundingClientRect(),
-          ink: word.firstElementChild,
-        }));
-        resolveLetterContacts(bodies, wordBoxes, springWord, elapsed, launchRamp);
+      if (targetBoxes.length) {
+        // A short, staggered approach makes contacts possible without mouse input.
+        const beat = Math.floor(driftAge / 2200);
+        const phase = driftAge % 2200;
+        if (driftAge > 0 && approach?.beat !== beat) {
+          const { bounds } = targetBoxes[(beat * 3) % targetBoxes.length];
+          const x = (bounds.left + bounds.right) / 2;
+          const y = (bounds.top + bounds.bottom) / 2;
+          const distances = bodies.map((body) => Math.hypot(x - body.x, y - body.y));
+          approach = { beat, index: distances.indexOf(Math.min(...distances)), hit: false };
+        }
+        if (approach && !approach.hit && phase < 1150) {
+          const body = bodies[approach.index];
+          const { bounds } = targetBoxes[(beat * 3) % targetBoxes.length];
+          const dx = (bounds.left + bounds.right) / 2 - body.x;
+          const dy = (bounds.top + bounds.bottom) / 2 - body.y;
+          const distance = Math.max(1, Math.hypot(dx, dy));
+          const nudge = elapsed * .00095;
+          body.state.vx += dx / distance * nudge;
+          body.state.vy += dy / distance * nudge;
+        }
+        resolveLetterContacts(bodies, targetBoxes, (target, nx, ny, speed, body) => {
+          if (approach && bodies[approach.index] === body) approach.hit = true;
+          if (target.motion?.playState === 'running') return;
+          target.motion = target.ink.animate(springSurface(nx, ny, speed), 340);
+        }, elapsed, launchRamp);
       }
       for (const { state, rect, baseLeft, baseTop } of bodies) {
         const horizontal = keepInside(state.x, state.vx,
@@ -198,6 +223,7 @@ export function createScatterPointer(stage, letters) {
     start(isActive) {
       canFly = isActive;
       launchTime = performance.now();
+      approach = undefined;
       for (const state of flight) {
         state.squeeze = 0;
         const angle = Math.random() * Math.PI * 2;
@@ -222,9 +248,7 @@ export function createScatterPointer(stage, letters) {
       previousTime = undefined;
       canFly = undefined;
       pointer = undefined;
-      for (const word of words) {
-        for (const animation of word.firstElementChild.getAnimations()) animation.cancel();
-      }
+      for (const target of targets) target.motion?.cancel();
       letters.forEach((letter, index) => {
         const state = flight[index];
         state.x = state.y = state.vx = state.vy = state.squeeze = 0;

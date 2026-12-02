@@ -1,4 +1,4 @@
-import { createScatterPointer } from './scatter-pointer.js?v=idle-drift';
+import { createScatterPointer } from './scatter-pointer.js?v=hero-contacts';
 import { createLetterBends } from './letter-bend.js?v=shared-sampler';
 import { mountWordmarkMorph } from './studio-wordmark.js';
 

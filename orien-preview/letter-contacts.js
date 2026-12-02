@@ -85,7 +85,7 @@ function collideText(body, words, onWordImpact, correction) {
   body.state.vx += closing * 1.76 * nx;
   body.state.vy += closing * 1.76 * ny;
   impact(body, nx, ny, closing, depth);
-  onWordImpact(target.ink, nx, ny, closing);
+  onWordImpact(target.target, nx, ny, closing, body);
 }
 
 export function resolveLetterContacts(bodies, words, onWordImpact, elapsed, strength) {
