@@ -1,4 +1,4 @@
-import { createScatterPointer } from './scatter-pointer.js?v=hero-contacts';
+import { createScatterPointer } from './scatter-pointer.js?v=mobile-flight';
 import { createLetterBends } from './letter-bend.js?v=shared-sampler';
 import { mountWordmarkMorph } from './studio-wordmark.js';
 
@@ -266,5 +266,6 @@ function scatterLetters(event) {
   const run = { returning: false };
   scatterRun = run;
   setScatterLabel(true);
-  scatterPointer.start(() => scatterRun === run);
+  const freeFlight = event.pointerType === 'touch' || matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  scatterPointer.start(() => scatterRun === run, !freeFlight);
 }

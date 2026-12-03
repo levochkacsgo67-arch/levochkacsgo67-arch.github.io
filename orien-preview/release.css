@@ -256,6 +256,7 @@ main { padding-top: 86px; }
   padding-block: clamp(64px, 8vw, 120px);
   border-top: 1px solid var(--rule-dim);
 }
+#services-title { text-align: center; margin-inline: auto; }
 .or-h2 {
   margin-bottom: clamp(30px, 4vw, 52px);
   font-family: var(--font-display);

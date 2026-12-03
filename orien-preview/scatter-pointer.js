@@ -40,6 +40,7 @@ export function createScatterPointer(stage, letters) {
     motion: undefined,
   }));
   let approach;
+  let bounceOffText;
   let pointer;
   let canFly;
   let launchTime;
@@ -60,7 +61,7 @@ export function createScatterPointer(stage, letters) {
     const launchRamp = Math.min(1, Math.max(0, (now - launchTime - 115) / 190));
     const driftAge = Math.max(0, now - launchTime - 850);
     const driftRamp = Math.min(1, driftAge / 650);
-    const targetBoxes = flying && launchRamp > 0
+    const targetBoxes = flying && launchRamp > 0 && bounceOffText
       ? targets.map((target) => ({ bounds: target.element.getBoundingClientRect(), target }))
       : [];
     const impactFade = Math.exp(-elapsed / 80);
@@ -154,6 +155,8 @@ export function createScatterPointer(stage, letters) {
           body.state.vx += dx / distance * nudge;
           body.state.vy += dy / distance * nudge;
         }
+      }
+      if (launchRamp > 0) {
         resolveLetterContacts(bodies, targetBoxes, (target, nx, ny, speed, body) => {
           if (approach && bodies[approach.index] === body) approach.hit = true;
           if (target.motion?.playState === 'running') return;
@@ -220,8 +223,9 @@ export function createScatterPointer(stage, letters) {
   });
 
   return {
-    start(isActive) {
+    start(isActive, allowSurfaceContacts) {
       canFly = isActive;
+      bounceOffText = allowSurfaceContacts;
       launchTime = performance.now();
       approach = undefined;
       for (const state of flight) {
